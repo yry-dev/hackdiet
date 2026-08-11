@@ -1,0 +1,24 @@
+{
+  "name": "hackdiet",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A Hacker's Diet weight tracker — single-page, offline, localStorage only.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.11",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "tailwindcss": "^4.1.11",
+    "vite": "^6.0.7",
+    "vitest": "^3.0.2"
+  }
+}
