@@ -13,18 +13,18 @@ import { today } from '../lib/dates.js'
 import {
   sortedEntries,
   settings,
-  importEntries,
+  trendSeries,
+  importDatabase,
   resetAll,
   snapshot,
-  restore,
 } from '../stores/useDiary.js'
 
 const importUnit = ref(settings.value.weightUnit)
 const importMode = ref('replace')
+const importSettings = ref(true)
 const status = ref(null)
 const confirmingReset = ref(false)
 const fileInput = ref(null)
-const jsonInput = ref(null)
 
 const entryCount = computed(() => sortedEntries.value.length)
 
@@ -44,62 +44,46 @@ function exportCsv() {
   const unit = settings.value.weightUnit
   download(
     `hackdiet-${today()}.csv`,
-    toCsv(sortedEntries.value, { unit }),
+    toCsv(snapshot(), { unit, trend: trendSeries.value }),
     'text/csv;charset=utf-8',
   )
-  status.value = { kind: 'ok', text: `Exported ${entryCount.value} days as CSV in ${UNIT_LABEL[unit]}.` }
-}
-
-function exportJson() {
-  download(
-    `hackdiet-backup-${today()}.json`,
-    JSON.stringify(snapshot(), null, 2),
-    'application/json',
-  )
-  status.value = { kind: 'ok', text: 'Full backup exported, including settings and plan.' }
+  status.value = {
+    kind: 'ok',
+    text: `Exported ${entryCount.value} days in ${UNIT_LABEL[unit]}, with your settings and plan.`,
+  }
 }
 
 async function onCsvFile(event) {
   const file = event.target.files?.[0]
   if (!file) return
   try {
-    const text = await file.text()
-    const { entries, skipped, errors } = parseCsv(text, importUnit.value)
+    const db = parseCsv(await file.text(), { unit: importUnit.value })
 
-    if (entries.length === 0) {
+    if (db.entries.length === 0 && !db.settings && !db.plan) {
       status.value = {
         kind: 'error',
-        text: `Nothing to import from that file. ${skipped} line(s) had no ISO date.`,
+        text: `Nothing to import from that file. ${db.skipped} line(s) held no data.`,
       }
       return
     }
 
-    const { added, updated, skipped: notOverwritten } = importEntries(entries, importMode.value)
+    const { added, updated, skipped, settingsApplied } = importDatabase(db, {
+      mode: importMode.value,
+      includeSettings: importSettings.value,
+    })
+
     const parts = [`${added} added`, `${updated} updated`]
-    if (notOverwritten) parts.push(`${notOverwritten} left alone`)
-    if (errors.length) parts.push(`${errors.length} rejected`)
+    if (skipped) parts.push(`${skipped} left alone`)
+    if (settingsApplied) parts.push('settings and plan restored')
+    if (db.errors.length) parts.push(`${db.errors.length} rejected`)
 
     status.value = {
-      kind: errors.length ? 'warn' : 'ok',
-      text: `Imported: ${parts.join(', ')}.`,
-      detail: errors.slice(0, 5),
+      kind: db.errors.length ? 'warn' : 'ok',
+      text: `Imported ${db.entries.length ? `in ${UNIT_LABEL[db.unit]}: ` : ''}${parts.join(', ')}.`,
+      detail: db.errors.slice(0, 5),
     }
   } catch (err) {
     status.value = { kind: 'error', text: `Could not read that file: ${err.message}` }
-  } finally {
-    event.target.value = ''
-  }
-}
-
-async function onJsonFile(event) {
-  const file = event.target.files?.[0]
-  if (!file) return
-  try {
-    const raw = JSON.parse(await file.text())
-    restore(raw)
-    status.value = { kind: 'ok', text: `Backup restored — ${entryCount.value} days.` }
-  } catch (err) {
-    status.value = { kind: 'error', text: `That is not a valid backup file: ${err.message}` }
   } finally {
     event.target.value = ''
   }
@@ -127,9 +111,10 @@ const statusClass = computed(
     <p class="mb-4 text-xs text-ink-500 dark:text-ink-400">
       Your log lives in this browser's local storage and nowhere else. Nothing is uploaded
       anywhere — which also means clearing your browser data takes the log with it, so export a
-      backup now and then. <strong class="font-medium">Full backup (JSON)</strong> writes out
-      everything that is stored, including your settings and plan, and
-      <strong class="font-medium">Restore backup</strong> puts it all back.
+      backup now and then. There is one file format:
+      <strong class="font-medium">CSV in the Hacker's Diet Online layout</strong>, carrying every
+      logged day along with your settings and plan, so the same file is both an interchange file
+      and a complete backup.
     </p>
 
     <div class="grid gap-4 sm:grid-cols-2">
@@ -137,14 +122,12 @@ const statusClass = computed(
         <h3 class="label">Export</h3>
         <div class="flex flex-wrap gap-2">
           <button type="button" class="btn-ghost" :disabled="!entryCount" @click="exportCsv">
-            CSV ({{ UNIT_LABEL[settings.weightUnit] }})
-          </button>
-          <button type="button" class="btn-ghost" :disabled="!entryCount" @click="exportJson">
-            Full backup (JSON)
+            Export CSV ({{ UNIT_LABEL[settings.weightUnit] }})
           </button>
         </div>
         <p class="mt-1 text-xs text-ink-500 dark:text-ink-400">
-          The CSV matches the Hacker's Diet Online format, so other tools can read it.
+          Weights are written in your display unit, and the file says which one, so importing it
+          back cannot misread them.
         </p>
       </div>
 
@@ -152,7 +135,7 @@ const statusClass = computed(
         <h3 class="label">Import</h3>
         <div class="mb-2 flex flex-wrap gap-2">
           <label class="text-xs">
-            <span class="mb-1 block text-ink-500 dark:text-ink-400">File is in</span>
+            <span class="mb-1 block text-ink-500 dark:text-ink-400">If the file omits its unit</span>
             <select v-model="importUnit" class="input w-auto py-1.5">
               <option v-for="u in WEIGHT_UNITS" :key="u" :value="u">{{ UNIT_LABEL[u] }}</option>
             </select>
@@ -165,9 +148,12 @@ const statusClass = computed(
             </select>
           </label>
         </div>
+        <label class="mb-2 flex items-center gap-2 text-xs text-ink-500 dark:text-ink-400">
+          <input v-model="importSettings" type="checkbox" class="size-3.5" />
+          Also take the settings and plan, when the file has them
+        </label>
         <div class="flex flex-wrap gap-2">
           <button type="button" class="btn-ghost" @click="fileInput.click()">Import CSV</button>
-          <button type="button" class="btn-ghost" @click="jsonInput.click()">Restore backup</button>
         </div>
         <input
           ref="fileInput"
@@ -176,15 +162,8 @@ const statusClass = computed(
           class="sr-only"
           @change="onCsvFile"
         />
-        <input
-          ref="jsonInput"
-          type="file"
-          accept=".json,application/json"
-          class="sr-only"
-          @change="onJsonFile"
-        />
         <p class="mt-1 text-xs text-ink-500 dark:text-ink-400">
-          Restoring a backup replaces everything, including settings.
+          Days are merged into the log rather than replacing it, so a single month imports cleanly.
         </p>
       </div>
     </div>

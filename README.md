@@ -77,9 +77,14 @@ and `src/embed.css` differ only in whether they bring preflight along.
   tells you when you get there — or give it a target date and it tells you the
   balance you need.
 - **Import and export**, on its own tab and from the Backup button in the
-  header: CSV in the same format as Hacker's Diet Online, plus a full JSON
-  backup that is a byte-for-byte dump of what is held in local storage,
-  settings and plan included. Restoring puts all of it back.
+  header. There is exactly one file format: CSV laid out like the Hacker's
+  Diet Online whole-database export — an `Epoch`, `User`, `Preferences` and
+  `Diet-Plan` record, then a `Date`/`StartTrend` block per month listing every
+  day of that month. So the same file is both an interchange file and a
+  complete backup: it carries the log, the settings and the plan, and says
+  which weight unit its numbers are in. A bare month of day rows, which is what
+  the reference exports one file at a time, imports unchanged. Importing merges
+  days into the log rather than replacing it.
 
 Weights are stored internally in kilograms, so switching between kg, lb and
 stone is purely a display change and never rewrites your log.
