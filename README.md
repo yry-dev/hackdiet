@@ -12,13 +12,49 @@ no accounts, no server, no network requests at all.
 
 ```sh
 npm install
-npm run dev      # development server
-npm run build    # production build into dist/
-npm test         # unit tests
+npm run dev          # development server
+npm run build        # production build into dist/
+npm run build:embed  # embeddable widget build into dist-embed/
+npm test             # unit tests
 ```
 
 The build is fully static and uses relative asset paths, so `dist/` can be
 dropped on any static host or opened from a file share.
+
+## Embedding it in another page
+
+`npm run build:embed` produces a drop-in widget in `dist-embed/` — one script
+and one stylesheet — for host pages that want the tracker inside their own
+chrome rather than on a page of its own:
+
+```html
+<link rel="stylesheet" href="hackdiet.css" />
+<script src="https://unpkg.com/vue@3/dist/vue.global.js" defer></script>
+<script src="hackdiet.iife.js" defer></script>
+
+<div id="hackdiet"></div>
+```
+
+It mounts itself into `#hackdiet` once the DOM is ready. To mount somewhere
+else, either put `data-hackdiet-mount="#selector"` on the script tag or call
+`HackDiet.mount('#selector')` yourself.
+
+Three things make it safe to drop into someone else's page:
+
+- **Vue is external**, read off `window.Vue`, so a page embedding several Vue
+  tools loads the framework once.
+- **No preflight.** The embed stylesheet ships Tailwind's theme and utilities
+  but deliberately not its global reset, because the host page owns `<html>`
+  and `<body>`.
+- **Everything is scoped to `.hackdiet`**, the app's own root element —
+  including the theme. The toggle sets `data-theme` on that element rather than
+  on `<html>`, so an embedded copy themes itself and leaves the page around it
+  alone. The app starts light and goes dark only when the toggle says so; the
+  OS `prefers-color-scheme` setting is deliberately not consulted, and the
+  choice is remembered in local storage.
+
+The look itself lives in `src/app.css`, shared by both builds. `src/style.css`
+and `src/embed.css` differ only in whether they bring preflight along.
 
 ## What it does
 

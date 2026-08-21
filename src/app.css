@@ -1,0 +1,109 @@
+/*
+ * Everything the app looks like, scoped to the `.hackdiet` root element rather
+ * than to <html> and <body>.
+ *
+ * Both entry stylesheets import this. They differ only in what they bring with
+ * them: style.css adds Tailwind's preflight, because standalone the app owns the
+ * document; embed.css leaves preflight out, because a host page's reset is not
+ * ours to overwrite. Scoping here is what makes that difference the *only* one.
+ */
+
+@theme {
+  --color-ink-50: oklch(0.98 0.004 260);
+  --color-ink-100: oklch(0.95 0.006 260);
+  --color-ink-200: oklch(0.89 0.008 260);
+  --color-ink-300: oklch(0.78 0.011 260);
+  --color-ink-400: oklch(0.63 0.014 260);
+  --color-ink-500: oklch(0.5 0.016 260);
+  --color-ink-600: oklch(0.4 0.018 260);
+  --color-ink-700: oklch(0.31 0.02 260);
+  --color-ink-800: oklch(0.23 0.022 260);
+  --color-ink-900: oklch(0.17 0.022 260);
+  --color-ink-950: oklch(0.12 0.02 260);
+
+  --color-trend: oklch(0.62 0.19 255);
+  --color-scale: oklch(0.72 0.13 60);
+  --color-goal: oklch(0.68 0.17 150);
+  --color-rung: oklch(0.65 0.15 320);
+}
+
+/*
+ * Dark is a choice, not a detection: the toggle in the header stamps
+ * `data-theme` on `.hackdiet` and nothing else turns it on, so the OS setting
+ * never repaints the app behind the reader's back. The attribute sits on the
+ * app's own root, so an embedded copy repaints itself and nothing else on the
+ * page.
+ */
+@custom-variant dark {
+  &:where(.hackdiet[data-theme='dark'] *, .hackdiet[data-theme='dark']) {
+    @slot;
+  }
+}
+
+@layer base {
+  .hackdiet {
+    @apply bg-ink-50 text-ink-900 antialiased;
+    color-scheme: light;
+    font-family:
+      ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .hackdiet[data-theme='dark'] {
+    @apply bg-ink-950 text-ink-100;
+    color-scheme: dark;
+  }
+
+  /* Tabular figures keep the numbers from dancing as they update. */
+  .hackdiet .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hackdiet :focus-visible {
+    @apply outline-2 outline-offset-2 outline-trend;
+  }
+}
+
+@layer components {
+  .hackdiet .card {
+    @apply rounded-xl border border-ink-200 bg-white p-4 shadow-sm dark:border-ink-800 dark:bg-ink-900;
+  }
+
+  .hackdiet .label {
+    @apply mb-1 block text-xs font-medium tracking-wide text-ink-500 uppercase dark:text-ink-400;
+  }
+
+  .hackdiet .input {
+    @apply w-full rounded-lg border border-ink-300 bg-white px-3 py-2 text-sm
+      text-ink-900 transition-colors
+      placeholder:text-ink-400
+      focus:border-trend focus:ring-2 focus:ring-trend/25 focus:outline-none
+      dark:border-ink-700 dark:bg-ink-950 dark:text-ink-100 dark:placeholder:text-ink-500;
+  }
+
+  /*
+   * Tailwind v4 cannot `@apply` a custom class defined in the same layer, so
+   * the shared button base is repeated rather than composed.
+   */
+  .hackdiet .btn,
+  .hackdiet .btn-primary,
+  .hackdiet .btn-ghost,
+  .hackdiet .btn-danger {
+    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2
+      text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  .hackdiet .btn-primary {
+    @apply bg-trend text-white hover:brightness-110 active:brightness-95;
+  }
+
+  .hackdiet .btn-ghost {
+    @apply border border-ink-300 bg-transparent text-ink-700
+      hover:bg-ink-100 dark:border-ink-700 dark:text-ink-200 dark:hover:bg-ink-800;
+  }
+
+  .hackdiet .btn-danger {
+    @apply border border-red-300 bg-transparent text-red-700
+      hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40;
+  }
+}
