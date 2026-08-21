@@ -1,0 +1,22 @@
+/*
+ * Embedded build. Tailwind's theme and utilities, deliberately without
+ * preflight: the host page owns <html> and <body>, and a global reset dropped
+ * in by a widget is a bug in someone else's stylesheet.
+ *
+ * The layer statement comes first so that a host page running its own Tailwind
+ * merges into these layers instead of stacking a second, competing set.
+ */
+
+@layer theme, base, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+@import './app.css';
+
+/*
+ * Automatic source detection keys off the stylesheet that imports Tailwind
+ * whole, which this one deliberately does not — so the components are named
+ * explicitly, or the build ships a stylesheet with no utilities in it.
+ */
+@source './**/*.{vue,js}';

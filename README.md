@@ -12,13 +12,49 @@ no accounts, no server, no network requests at all.
 
 ```sh
 npm install
-npm run dev      # development server
-npm run build    # production build into dist/
-npm test         # unit tests
+npm run dev          # development server
+npm run build        # production build into dist/
+npm run build:embed  # embeddable widget build into dist-embed/
+npm test             # unit tests
 ```
 
 The build is fully static and uses relative asset paths, so `dist/` can be
 dropped on any static host or opened from a file share.
+
+## Embedding it in another page
+
+`npm run build:embed` produces a drop-in widget in `dist-embed/` — one script
+and one stylesheet — for host pages that want the tracker inside their own
+chrome rather than on a page of its own:
+
+```html
+<link rel="stylesheet" href="hackdiet.css" />
+<script src="https://unpkg.com/vue@3/dist/vue.global.js" defer></script>
+<script src="hackdiet.iife.js" defer></script>
+
+<div id="hackdiet"></div>
+```
+
+It mounts itself into `#hackdiet` once the DOM is ready. To mount somewhere
+else, either put `data-hackdiet-mount="#selector"` on the script tag or call
+`HackDiet.mount('#selector')` yourself.
+
+Three things make it safe to drop into someone else's page:
+
+- **Vue is external**, read off `window.Vue`, so a page embedding several Vue
+  tools loads the framework once.
+- **No preflight.** The embed stylesheet ships Tailwind's theme and utilities
+  but deliberately not its global reset, because the host page owns `<html>`
+  and `<body>`.
+- **Everything is scoped to `.hackdiet`**, the app's own root element —
+  including the theme. The toggle sets `data-theme` on that element rather than
+  on `<html>`, so an embedded copy themes itself and leaves the page around it
+  alone. The app starts light and goes dark only when the toggle says so; the
+  OS `prefers-color-scheme` setting is deliberately not consulted, and the
+  choice is remembered in local storage.
+
+The look itself lives in `src/app.css`, shared by both builds. `src/style.css`
+and `src/embed.css` differ only in whether they bring preflight along.
 
 ## What it does
 
@@ -41,9 +77,14 @@ dropped on any static host or opened from a file share.
   tells you when you get there — or give it a target date and it tells you the
   balance you need.
 - **Import and export**, on its own tab and from the Backup button in the
-  header: CSV in the same format as Hacker's Diet Online, plus a full JSON
-  backup that is a byte-for-byte dump of what is held in local storage,
-  settings and plan included. Restoring puts all of it back.
+  header. There is exactly one file format: CSV laid out like the Hacker's
+  Diet Online whole-database export — an `Epoch`, `User`, `Preferences` and
+  `Diet-Plan` record, then a `Date`/`StartTrend` block per month listing every
+  day of that month. So the same file is both an interchange file and a
+  complete backup: it carries the log, the settings and the plan, and says
+  which weight unit its numbers are in. A bare month of day rows, which is what
+  the reference exports one file at a time, imports unchanged. Importing merges
+  days into the log rather than replacing it.
 
 Weights are stored internally in kilograms, so switching between kg, lb and
 stone is purely a display change and never rewrites your log.

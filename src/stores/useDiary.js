@@ -241,18 +241,51 @@ export function updatePlan(patch) {
   Object.assign(state.plan, patch)
 }
 
-/** Raw state, for JSON backup. */
+/** A plain copy of the whole database, for export. */
 export function snapshot() {
   return JSON.parse(JSON.stringify(state))
 }
 
-/** Replace everything from a JSON backup. */
-export function restore(raw) {
-  const migrated = storage.migrate(raw)
-  for (const key of Object.keys(state.entries)) delete state.entries[key]
-  Object.assign(state.entries, migrated.entries)
-  Object.assign(state.settings, migrated.settings)
-  Object.assign(state.plan, migrated.plan)
+/**
+ * Copy across only the keys the target actually has, so a file written by an
+ * older version of the format cannot introduce junk and a file that omits a
+ * field leaves the current value alone.
+ */
+function assignKnown(target, source, shape) {
+  let touched = false
+  for (const key of Object.keys(shape)) {
+    if (source[key] === undefined) continue
+    target[key] = source[key]
+    touched = true
+  }
+  return touched
+}
+
+/**
+ * Merge a parsed CSV database.
+ *
+ * Days are merged rather than replaced, so importing one month into a full log
+ * does not throw the rest of it away. Settings and the plan only move when the
+ * file actually carries them and the caller asked for them.
+ *
+ * @param {object} db `{entries, settings, plan}` from `parseCsv`
+ * @param {object} [options]
+ * @param {'replace'|'skip'} [options.mode] what to do when a date already exists
+ * @param {boolean} [options.includeSettings] apply the settings and plan records
+ */
+export function importDatabase(db, options = {}) {
+  const { mode = 'replace', includeSettings = true } = options
+  const counts = importEntries(db?.entries ?? [], mode)
+
+  let settingsApplied = false
+  if (includeSettings && db?.settings) {
+    settingsApplied = assignKnown(state.settings, db.settings, storage.DEFAULT_SETTINGS)
+  }
+  if (includeSettings && db?.plan) {
+    settingsApplied = assignKnown(state.plan, db.plan, storage.DEFAULT_PLAN) || settingsApplied
+  }
+
+  return { ...counts, settingsApplied }
 }
 
 /** Today, as a convenience for components. */
