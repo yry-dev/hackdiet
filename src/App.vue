@@ -40,19 +40,29 @@ function goToData() {
 }
 
 const tab = ref('log')
-const theme = ref('system')
+/*
+ * Light unless the reader has said otherwise. The OS setting is deliberately
+ * not consulted: a dark desktop does not mean you want a dark weight chart, and
+ * a chart that changes underneath you at sunset is worse than one that stays
+ * put. The choice, once made, is remembered.
+ *
+ * It is bound onto the app's own root element rather than stamped on <html>.
+ * Standalone those are the same element's worth of effect; embedded in someone
+ * else's page it is the difference between theming the app and repainting the
+ * site around it.
+ */
+const theme = ref('light')
 
 function applyTheme(next) {
-  theme.value = next
-  const root = document.documentElement
-  if (next === 'system') root.removeAttribute('data-theme')
-  else root.setAttribute('data-theme', next)
+  theme.value = next === 'dark' ? 'dark' : 'light'
   try {
-    localStorage.setItem('hackdiet.theme', next)
+    localStorage.setItem('hackdiet.theme', theme.value)
   } catch {
     // A browser that will not remember the theme is not worth an error.
   }
 }
+
+const themeAttr = computed(() => theme.value)
 
 onMounted(() => {
   let saved = null
@@ -61,15 +71,18 @@ onMounted(() => {
   } catch {
     saved = null
   }
-  applyTheme(saved ?? 'system')
+  // Anything unrecognised — including the old `system` — settles on light.
+  theme.value = saved === 'dark' ? 'dark' : 'light'
 })
 
 function cycleTheme() {
-  applyTheme({ system: 'light', light: 'dark', dark: 'system' }[theme.value])
+  applyTheme(theme.value === 'dark' ? 'light' : 'dark')
 }
 
-const themeIcon = computed(() => ({ system: '◐', light: '☀', dark: '☾' })[theme.value])
-const themeLabel = computed(() => `Theme: ${theme.value}. Click to change.`)
+const themeIcon = computed(() => (theme.value === 'dark' ? '☾' : '☀'))
+const themeLabel = computed(
+  () => `Theme: ${theme.value}. Switch to ${theme.value === 'dark' ? 'light' : 'dark'}.`,
+)
 
 const hasData = computed(() => sortedEntries.value.length > 0)
 const range = computed(() => settings.value.chartRange)
@@ -118,7 +131,7 @@ const windowDays = computed(() => {
 </script>
 
 <template>
-  <div class="min-h-dvh">
+  <div class="hackdiet" :data-theme="themeAttr">
     <header
       class="sticky top-0 z-10 border-b border-ink-200 bg-ink-50/85 backdrop-blur dark:border-ink-800 dark:bg-ink-950/85"
     >
