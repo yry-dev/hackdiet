@@ -8,6 +8,8 @@ rather than the day-to-day noise.
 Vue 3 + Tailwind CSS. Everything is stored in your browser's `localStorage` —
 no accounts, no server, no network requests at all.
 
+You can self host or try it live on my site [madelyn.sh](https://madelyn.sh/tools/hackdiet/)
+
 ## Running it
 
 ```sh
