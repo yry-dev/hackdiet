@@ -51,6 +51,7 @@ const directionClass = computed(
 
 const bmiValue = computed(() => currentBmi.value)
 const bmiBand = computed(() => bmiCategory(bmiValue.value))
+const hasBmi = computed(() => Number.isFinite(bmiValue.value))
 
 const totalChange = computed(() => deltaFromKg(overallStats.value.totalChange, unit.value))
 </script>
@@ -107,26 +108,34 @@ const totalChange = computed(() => deltaFromKg(overallStats.value.totalChange, u
       </p>
     </div>
 
+    <!--
+      Two readings of the same body: how far it has moved, and where it sits on
+      the BMI scale. Without a height only the first is knowable, so the card
+      gives the whole width to it and says what is missing.
+    -->
     <div class="card">
-      <p class="label">{{ Number.isFinite(bmiValue) ? 'Body mass index' : 'Total change' }}</p>
-      <template v-if="Number.isFinite(bmiValue)">
-        <p class="tnum text-2xl font-semibold">{{ bmiValue.toFixed(1) }}</p>
-        <p class="mt-1 text-xs text-ink-500 capitalize dark:text-ink-400">{{ bmiBand }}</p>
-      </template>
-      <template v-else>
-        <p class="tnum text-2xl font-semibold">
-          <template v-if="Number.isFinite(totalChange)">
-            {{ totalChange > 0 ? '+' : '' }}{{ totalChange.toFixed(1) }}
-          </template>
-          <template v-else>—</template>
-          <span class="text-sm font-normal text-ink-500 dark:text-ink-400">
-            {{ deltaUnitLabel }}
-          </span>
-        </p>
-        <p class="mt-1 text-xs text-ink-500 dark:text-ink-400">
-          Add your height in Settings for BMI
-        </p>
-      </template>
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="label">Total change</p>
+          <p class="tnum text-2xl font-semibold">
+            <template v-if="Number.isFinite(totalChange)">
+              {{ totalChange > 0 ? '+' : '' }}{{ totalChange.toFixed(1) }}
+            </template>
+            <template v-else>—</template>
+            <span class="text-sm font-normal text-ink-500 dark:text-ink-400">
+              {{ deltaUnitLabel }}
+            </span>
+          </p>
+          <p v-if="!hasBmi" class="mt-1 text-xs text-ink-500 dark:text-ink-400">
+            Add your height in Settings for BMI
+          </p>
+        </div>
+        <div v-if="hasBmi" class="text-right">
+          <p class="label">BMI</p>
+          <p class="tnum text-2xl font-semibold">{{ bmiValue.toFixed(1) }}</p>
+          <p class="mt-1 text-xs text-ink-500 capitalize dark:text-ink-400">{{ bmiBand }}</p>
+        </div>
+      </div>
     </div>
 
     <div v-if="goalProjection" class="card sm:col-span-2 lg:col-span-4">
