@@ -96,10 +96,31 @@ const trendPath = computed(() => {
     .join(' ')
 })
 
+/**
+ * Green below the trend, red above it — the same reading the log table's Var.
+ * column gives, so a day that shows green in the table shows green here too.
+ * That means banding on the rounded delta-unit variance, not the raw kilograms.
+ */
+function pointBand(p) {
+  const v = variance(p.weight, p.trend)
+  return v === null ? null : varianceBand(deltaFromKg(v, props.unit))
+}
+
+const POINT_CLASS = {
+  below: 'text-goal',
+  above: 'text-red-600 dark:text-red-400',
+  level: 'text-ink-400 dark:text-ink-500',
+}
+
 const weightPoints = computed(() =>
   visible.value
     .filter((p) => p.weight !== null)
-    .map((p) => ({ ...p, cx: x(p.date), cy: y(p.weight) })),
+    .map((p) => ({
+      ...p,
+      cx: x(p.date),
+      cy: y(p.weight),
+      cls: POINT_CLASS[pointBand(p)] ?? 'text-scale',
+    })),
 )
 
 const rungBars = computed(() => {
@@ -167,12 +188,13 @@ const hoverVariance = computed(() => {
   return v === null ? null : deltaFromKg(v, props.unit)
 })
 
+/** The same banding as the points, as a fill for the tooltip and hover marker. */
 const hoverVarianceFill = computed(
   () =>
     ({
       below: 'fill-goal',
-      above: 'fill-red-400',
-      level: 'fill-ink-400',
+      above: 'fill-red-600 dark:fill-red-400',
+      level: 'fill-ink-400 dark:fill-ink-500',
     })[varianceBand(hoverVariance.value)] ?? 'fill-ink-400',
 )
 
@@ -186,7 +208,11 @@ const tooltipX = computed(() => Math.min(Math.max(hoverX.value - 70, M.left), W 
       <h2 class="text-sm font-semibold text-ink-700 dark:text-ink-200">Weight and trend</h2>
       <div class="flex items-center gap-3 text-xs text-ink-500 dark:text-ink-400">
         <span class="inline-flex items-center gap-1">
-          <span class="inline-block size-2 rounded-full bg-scale"></span>scale
+          <span class="inline-block size-2 rounded-full bg-goal"></span>below trend
+        </span>
+        <span class="inline-flex items-center gap-1">
+          <span class="inline-block size-2 rounded-full bg-red-600 dark:bg-red-400"></span>above
+          trend
         </span>
         <span class="inline-flex items-center gap-1">
           <span class="inline-block h-0.5 w-4 rounded bg-trend"></span>trend
@@ -299,11 +325,12 @@ const tooltipX = computed(() => Math.min(Math.max(hoverX.value - 70, M.left), W 
           </text>
         </g>
 
-        <!-- daily scale readings -->
-        <g class="text-scale">
+        <!-- daily scale readings, coloured by which side of the trend they fell -->
+        <g>
           <circle
             v-for="p in weightPoints"
             :key="p.date"
+            :class="p.cls"
             :cx="p.cx"
             :cy="p.cy"
             :r="p.flag ? 3.6 : 2.4"
@@ -350,7 +377,7 @@ const tooltipX = computed(() => Math.min(Math.max(hoverX.value - 70, M.left), W 
             :cx="hoverX"
             :cy="y(hover.weight)"
             r="4"
-            class="fill-scale"
+            :class="hoverVarianceFill"
             stroke="white"
             stroke-width="1.5"
           />
@@ -364,7 +391,7 @@ const tooltipX = computed(() => Math.min(Math.max(hoverX.value - 70, M.left), W 
             <text x="10" y="18" class="fill-ink-200 text-[11px]">
               {{ formatDate(hover.date) }}
             </text>
-            <text x="10" y="35" class="fill-scale text-[11px] tnum">
+            <text x="10" y="35" class="fill-ink-200 text-[11px] tnum">
               scale
               <tspan x="130" text-anchor="end">
                 {{ hover.weight === null ? '—' : fromKg(hover.weight, unit).toFixed(1) }}
