@@ -123,6 +123,41 @@ const weightPoints = computed(() =>
     })),
 )
 
+/**
+ * Leaders from the trend down (or up) to each day's reading, arrow pointing at
+ * the dot, so the variance the colour is talking about reads as a distance.
+ *
+ * They only earn their keep on a short range. Past about a month of readings
+ * the leaders merge into a hedge and hide the very line they are measured from,
+ * so beyond that the chart goes back to bare points.
+ */
+const CONNECTOR_MAX_POINTS = 30
+const CONNECTOR_MIN_GAP = 6 // shorter than this and it is noise, not information
+const ARROW_MIN_GAP = 12 // below this the arrowhead is bigger than the gap
+
+const connectors = computed(() => {
+  const points = weightPoints.value
+  if (points.length > CONNECTOR_MAX_POINTS) return []
+
+  const out = []
+  for (const p of points) {
+    const trendY = y(p.trend)
+    const gap = Math.abs(p.cy - trendY)
+    if (gap < CONNECTOR_MIN_GAP) continue
+    const dir = Math.sign(p.cy - trendY)
+    const radius = p.flag ? 3.6 : 2.4
+    out.push({
+      date: p.date,
+      x: p.cx,
+      y1: trendY,
+      // Stop short of the dot so the head touches it rather than covering it.
+      y2: p.cy - dir * (radius + 1.5),
+      arrow: gap >= ARROW_MIN_GAP,
+    })
+  }
+  return out
+})
+
 const rungBars = computed(() => {
   if (!props.showRungs) return []
   return visible.value
@@ -250,6 +285,20 @@ const tooltipX = computed(() => Math.min(Math.max(hoverX.value - 70, M.left), W 
         @mousemove="onMove"
         @mouseleave="onLeave"
       >
+        <defs>
+          <marker
+            id="hackdiet-variance-arrow"
+            viewBox="0 0 8 8"
+            refX="7"
+            refY="4"
+            markerWidth="5"
+            markerHeight="5"
+            orient="auto"
+          >
+            <path d="M0,0 L8,4 L0,8 Z" class="fill-ink-400 dark:fill-ink-500" />
+          </marker>
+        </defs>
+
         <!-- horizontal gridlines -->
         <g class="text-ink-200 dark:text-ink-800">
           <line
@@ -323,6 +372,21 @@ const tooltipX = computed(() => Math.min(Math.max(hoverX.value - 70, M.left), W 
           >
             goal
           </text>
+        </g>
+
+        <!-- leaders from the trend to each reading, on ranges short enough to read -->
+        <g v-if="connectors.length" class="text-ink-400 dark:text-ink-500" opacity="0.6">
+          <line
+            v-for="c in connectors"
+            :key="`c${c.date}`"
+            :x1="c.x"
+            :x2="c.x"
+            :y1="c.y1"
+            :y2="c.y2"
+            stroke="currentColor"
+            stroke-width="1"
+            :marker-end="c.arrow ? 'url(#hackdiet-variance-arrow)' : null"
+          />
         </g>
 
         <!-- daily scale readings, coloured by which side of the trend they fell -->
